@@ -315,3 +315,49 @@ def test_triggered_alarm_auto_dismissed_after_10_minutes(managed_daemon):
     assert len(data) == 1
     assert data[0]["status"] == "triggering"
     assert "triggered_at" in data[0]
+
+
+def test_create_recurring_alarm_persists_with_days(managed_daemon):
+    """alarm create --recurring weekdays --at 07:00 --label Morning creates a recurring alarm."""
+    env = managed_daemon
+    data_dir = Path(env["BETTER_ALARM_DATA_DIR"])
+
+    subprocess.run(
+        [sys.executable, "-m", "better_alarm", "start"],
+        capture_output=True, text=True, env=env,
+    )
+
+    result = subprocess.run(
+        [sys.executable, "-m", "better_alarm", "create", "--recurring", "weekdays", "--at", "07:00", "--label", "Morning"],
+        capture_output=True, text=True, env=env,
+    )
+    assert result.returncode == 0, f"stderr: {result.stderr}"
+
+    alarms_file = data_dir / "alarms.json"
+    assert alarms_file.exists()
+    data = json.loads(alarms_file.read_text())
+    assert len(data) == 1
+    assert data[0]["label"] == "Morning"
+    assert data[0]["type"] == "recurring"
+    assert data[0]["days"] == ["mon", "tue", "wed", "thu", "fri"]
+
+
+def test_list_shows_recurring_alarm_with_days(managed_daemon):
+    """alarm list displays recurring alarm with type and days."""
+    env = managed_daemon
+    subprocess.run(
+        [sys.executable, "-m", "better_alarm", "start"],
+        capture_output=True, text=True, env=env,
+    )
+    subprocess.run(
+        [sys.executable, "-m", "better_alarm", "create", "--recurring", "weekdays", "--at", "07:00", "--label", "Morning"],
+        capture_output=True, text=True, env=env,
+    )
+
+    result = subprocess.run(
+        [sys.executable, "-m", "better_alarm", "list"],
+        capture_output=True, text=True, env=env,
+    )
+    assert result.returncode == 0, f"stderr: {result.stderr}"
+    assert "Morning" in result.stdout
+    assert "recurring" in result.stdout

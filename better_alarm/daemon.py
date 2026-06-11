@@ -3,7 +3,7 @@ import os
 import socket
 from pathlib import Path
 
-from .model import Alarm
+from .model import Alarm, expand_days
 from .store import AlarmStore
 from .clock import RealClock
 from .scheduler import Scheduler
@@ -45,7 +45,11 @@ def run(data_dir: Path):
                 conn.sendall((json.dumps({"alarms": [a.to_dict() for a in alarms]}) + "\n").encode())
             elif command.get("command") == "create":
                 try:
-                    alarm = Alarm.create(at=command["at"], label=command["label"])
+                    if "recurring" in command:
+                        days = expand_days(command["recurring"])
+                        alarm = Alarm.create_recurring(at=command["at"], label=command["label"], days=days)
+                    else:
+                        alarm = Alarm.create(at=command["at"], label=command["label"])
                     store.save(alarm)
                     scheduler.wake()
                     conn.sendall((json.dumps({"status": "ok", "alarm": alarm.to_dict()}) + "\n").encode())

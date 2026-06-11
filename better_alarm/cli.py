@@ -100,8 +100,11 @@ def list_alarms(data_dir: Path):
         print(f"{a['id']:<10} {a['status']:<10} {a['type']:<12} {time_str:<20} {a['label']}")
 
 
-def create_alarm(data_dir: Path, at: str, label: str):
-    response = _ensure_daemon_and_send(data_dir, {"command": "create", "at": at, "label": label})
+def create_alarm(data_dir: Path, at: str, label: str, recurring: str | None = None):
+    cmd = {"command": "create", "at": at, "label": label}
+    if recurring is not None:
+        cmd["recurring"] = recurring
+    response = _ensure_daemon_and_send(data_dir, cmd)
     if response.get("status") == "error":
         print(f"Error: {response.get('message')}", file=sys.stderr)
         sys.exit(1)
@@ -127,6 +130,7 @@ def main(argv=None):
     create_parser = subparsers.add_parser("create")
     create_parser.add_argument("--at", required=True)
     create_parser.add_argument("--label", required=True)
+    create_parser.add_argument("--recurring", default=None)
 
     delete_parser = subparsers.add_parser("delete")
     delete_parser.add_argument("id")
@@ -144,7 +148,7 @@ def main(argv=None):
     elif args.command == "list":
         list_alarms(data_dir)
     elif args.command == "create":
-        create_alarm(data_dir, args.at, args.label)
+        create_alarm(data_dir, args.at, args.label, args.recurring)
     elif args.command == "delete":
         delete_alarm(data_dir, args.id)
     elif args.command == "daemon":

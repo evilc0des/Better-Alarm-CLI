@@ -293,3 +293,54 @@ def test_scheduler_run_loop_processes_past_alarm():
     assert alarm.triggered_at is not None
     assert audio.started is True
     assert len(store.update_calls) >= 1
+
+
+def test_recurring_alarm_triggers_on_matching_day():
+    """A recurring alarm triggers when the current day matches its days list."""
+    clock = FakeClock("2026-06-11 12:00")  # Thursday
+    scheduler = Scheduler(clock)
+    alarm = Alarm.create_recurring(at="2026-06-11 07:00", label="Morning", days=["thu"])
+    assert alarm.status == AlarmStatus.ACTIVE
+
+    scheduler.tick([alarm])
+
+    assert alarm.status == AlarmStatus.TRIGGERING
+
+
+def test_recurring_alarm_does_not_trigger_on_wrong_day():
+    """A recurring alarm stays ACTIVE on a day not in its days list."""
+    clock = FakeClock("2026-06-11 12:00")  # Thursday
+    scheduler = Scheduler(clock)
+    alarm = Alarm.create_recurring(at="2026-06-11 07:00", label="Morning", days=["mon", "tue"])
+    assert alarm.status == AlarmStatus.ACTIVE
+
+    scheduler.tick([alarm])
+
+    assert alarm.status == AlarmStatus.ACTIVE
+
+
+def test_recurring_alarm_returns_to_active_after_auto_dismiss():
+    """A recurring alarm transitions back to ACTIVE after auto-dismiss, not DISMISSED."""
+    clock = FakeClock("2026-06-11 12:00")  # Thursday
+    scheduler = Scheduler(clock)
+    alarm = Alarm.create_recurring(at="2026-06-11 11:59", label="Morning", days=["thu"])
+
+    scheduler.tick([alarm])
+    assert alarm.status == AlarmStatus.TRIGGERING
+
+    clock.advance(10 * 60)
+    scheduler.tick([alarm])
+
+    assert alarm.status == AlarmStatus.ACTIVE
+    assert alarm.triggered_at is None
+
+
+def test_recurring_alarm_future_time_not_triggered():
+    """A recurring alarm with a future time stays ACTIVE even on a matching day."""
+    clock = FakeClock("2026-06-11 12:00")  # Thursday
+    scheduler = Scheduler(clock)
+    alarm = Alarm.create_recurring(at="2026-06-11 12:01", label="Morning", days=["thu"])
+
+    scheduler.tick([alarm])
+
+    assert alarm.status == AlarmStatus.ACTIVE

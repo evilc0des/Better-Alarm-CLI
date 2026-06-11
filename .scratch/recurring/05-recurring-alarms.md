@@ -1,6 +1,6 @@
 ---
 title: Recurring alarm creation and triggering
-triage: ready-for-agent
+triage: done
 ---
 
 ## Parent
@@ -13,12 +13,12 @@ CLI `alarm create --recurring <pattern> --at <time>` where pattern supports `wee
 
 ## Acceptance criteria
 
-- [ ] `alarm create --recurring weekdays --at "07:00"` creates a recurring alarm.
-- [ ] `alarm create --recurring weekends` expands to `sat` and `sun`.
-- [ ] Daemon triggers the alarm only on matching days at the stored time.
-- [ ] Dismissing a recurring alarm transitions it to `active` for the next scheduled occurrence.
-- [ ] Snoozing a recurring alarm does not alter its underlying `days`/`time` pattern.
-- [ ] Tests cover recurring pattern evaluation and day matching.
+- [x] `alarm create --recurring weekdays --at "07:00"` creates a recurring alarm.
+- [x] `alarm create --recurring weekends` expands to `sat` and `sun`.
+- [x] Daemon triggers the alarm only on matching days at the stored time.
+- [x] Dismissing a recurring alarm transitions it to `active` for the next scheduled occurrence.
+- [x] Snoozing a recurring alarm does not alter its underlying `days`/`time` pattern.
+- [x] Tests cover recurring pattern evaluation and day matching.
 
 ## Blocked by
 
