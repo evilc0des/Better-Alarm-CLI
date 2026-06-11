@@ -1,0 +1,86 @@
+from datetime import datetime
+
+import pytest
+
+from better_alarm.model import Alarm, AlarmStatus, AlarmType, parse_alarm_time
+
+
+def test_parse_alarm_time_24h_with_date():
+    dt = parse_alarm_time("2026-06-12 07:00")
+    assert dt == datetime(2026, 6, 12, 7, 0)
+
+
+def test_parse_alarm_time_12h_with_date():
+    dt = parse_alarm_time("2026-06-12 07:30 PM")
+    assert dt == datetime(2026, 6, 12, 19, 30)
+
+
+def test_parse_alarm_time_12h_no_space():
+    dt = parse_alarm_time("2026-06-12 07:30AM")
+    assert dt == datetime(2026, 6, 12, 7, 30)
+
+
+def test_parse_alarm_time_time_only_24h():
+    dt = parse_alarm_time("14:30")
+    now = datetime.now()
+    assert dt.year == now.year
+    assert dt.month == now.month
+    assert dt.day == now.day
+    assert dt.hour == 14
+    assert dt.minute == 30
+
+
+def test_parse_alarm_time_time_only_12h():
+    dt = parse_alarm_time("2:30 PM")
+    now = datetime.now()
+    assert dt.year == now.year
+    assert dt.month == now.month
+    assert dt.day == now.day
+    assert dt.hour == 14
+    assert dt.minute == 30
+
+
+def test_parse_alarm_time_invalid():
+    with pytest.raises(ValueError):
+        parse_alarm_time("not a time")
+
+
+def test_parse_alarm_time_empty_string():
+    with pytest.raises(ValueError):
+        parse_alarm_time("")
+
+
+def test_parse_alarm_time_invalid_hour():
+    with pytest.raises(ValueError):
+        parse_alarm_time("25:00")
+
+
+def test_parse_alarm_time_invalid_12h_pm():
+    with pytest.raises(ValueError):
+        parse_alarm_time("13:30 PM")
+
+
+def test_alarm_create():
+    alarm = Alarm.create(at="2026-06-12 07:00", label="Test")
+    assert alarm.status == AlarmStatus.ACTIVE
+    assert alarm.alarm_type == AlarmType.ONE_TIME
+    assert alarm.label == "Test"
+    assert alarm.time == datetime(2026, 6, 12, 7, 0)
+    assert len(alarm.id) == 8
+
+
+def test_alarm_to_dict():
+    alarm = Alarm.create(at="2026-06-12 07:00", label="Test")
+    d = alarm.to_dict()
+    assert d["status"] == "active"
+    assert d["type"] == "one_time"
+    assert d["label"] == "Test"
+    assert "id" in d
+    assert "time" in d
+
+
+def test_alarm_from_dict():
+    alarm = Alarm.create(at="2026-06-12 07:00", label="Test")
+    d = alarm.to_dict()
+    restored = Alarm.from_dict(d)
+    assert restored == alarm

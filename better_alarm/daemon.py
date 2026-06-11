@@ -3,8 +3,12 @@ import os
 import socket
 from pathlib import Path
 
+from .model import Alarm
+from .store import AlarmStore
+
 
 def run(data_dir: Path):
+    store = AlarmStore(data_dir / "alarms.json")
     server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     server.bind(("127.0.0.1", 0))
     server.listen(1)
@@ -26,9 +30,26 @@ def run(data_dir: Path):
                 running = False
                 conn.sendall(b'{"status":"ok"}\n')
             elif command.get("command") == "list":
-                conn.sendall(b'{"alarms":[]}\n')
+                alarms = store.load_all()
+                conn.sendall((json.dumps({"alarms": [a.to_dict() for a in alarms]}) + "\n").encode())
+            elif command.get("command") == "create":
+                try:
+                    alarm = Alarm.create(at=command["at"], label=command["label"])
+                    store.save(alarm)
+                    conn.sendall((json.dumps({"status": "ok", "alarm": alarm.to_dict()}) + "\n").encode())
+                except ValueError as e:
+                    conn.sendall((json.dumps({"status": "error", "message": str(e)}) + "\n").encode())
+            elif command.get("command") == "delete":
+                try:
+                    store.delete(command["id"])
+                    conn.sendall(b'{"status":"ok"}\n')
+                except KeyError:
+                    conn.sendall(b'{"status":"error","message":"Missing id"}\n')
+                except ValueError as e:
+                    conn.sendall((json.dumps({"status": "error", "message": str(e)}) + "\n").encode())
             else:
                 conn.sendall(b'{"status":"ok"}\n')
+            conn.shutdown(socket.SHUT_WR)
 
     server.close()
     daemon_file.unlink(missing_ok=True)

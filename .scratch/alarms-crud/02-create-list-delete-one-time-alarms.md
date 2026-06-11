@@ -13,11 +13,11 @@ Alarm data model (dataclasses, status enum, validation), JSON file persistence w
 
 ## Acceptance criteria
 
-- [ ] `alarm create --at "2026-06-12 07:00" --label "Test"` creates a one-time alarm and persists it to `alarms.json`.
-- [ ] `alarm list` displays the alarm with ID, status (`active`), type, time, and label.
-- [ ] `alarm delete <id>` permanently removes the alarm from the store.
-- [ ] Atomic write strategy is used (temp → fsync → replace).
-- [ ] Tests cover model validation, store read/write, and create/delete flow.
+- [x] `alarm create --at "2026-06-12 07:00" --label "Test"` creates a one-time alarm and persists it to `alarms.json`.
+- [x] `alarm list` displays the alarm with ID, status (`active`), type, time, and label.
+- [x] `alarm delete <id>` permanently removes the alarm from the store.
+- [x] Atomic write strategy is used (temp → fsync → replace).
+- [x] Tests cover model validation, store read/write, and create/delete flow.
 
 ## Blocked by
 

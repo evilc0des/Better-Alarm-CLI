@@ -60,22 +60,19 @@ def stop(data_dir: Path):
         sys.exit(1)
 
 
-def list_alarms(data_dir: Path):
+def _ensure_daemon_and_send(data_dir: Path, command: dict) -> dict:
     daemon_file = data_dir / "daemon.json"
 
-    def _try_list():
+    def _try_send():
         data = json.loads(daemon_file.read_text())
-        response = networking.send_command("127.0.0.1", data["port"], {"command": "list"})
-        print(json.dumps(response.get("alarms", [])))
+        return networking.send_command("127.0.0.1", data["port"], command)
 
     if not daemon_file.exists():
         start(data_dir, silent=True)
-        _try_list()
-        return
+        return _try_send()
 
     try:
-        _try_list()
-        return
+        return _try_send()
     except Exception:
         pass
 
@@ -84,10 +81,39 @@ def list_alarms(data_dir: Path):
     if not platform_utils.is_process_alive(data["pid"]):
         daemon_file.unlink(missing_ok=True)
         start(data_dir, silent=True)
-        _try_list()
+        return _try_send()
     else:
-        print("Failed to list alarms: daemon is not responding", file=sys.stderr)
+        print("Failed to communicate with daemon", file=sys.stderr)
         sys.exit(1)
+
+
+def list_alarms(data_dir: Path):
+    response = _ensure_daemon_and_send(data_dir, {"command": "list"})
+    alarms = response.get("alarms", [])
+    if not alarms:
+        print("No alarms.")
+        return
+    print(f"{'ID':<10} {'Status':<10} {'Type':<12} {'Time':<20} {'Label'}")
+    print("-" * 60)
+    for a in alarms:
+        time_str = a["time"].replace("T", " ")
+        print(f"{a['id']:<10} {a['status']:<10} {a['type']:<12} {time_str:<20} {a['label']}")
+
+
+def create_alarm(data_dir: Path, at: str, label: str):
+    response = _ensure_daemon_and_send(data_dir, {"command": "create", "at": at, "label": label})
+    if response.get("status") == "error":
+        print(f"Error: {response.get('message')}", file=sys.stderr)
+        sys.exit(1)
+    print(json.dumps(response))
+
+
+def delete_alarm(data_dir: Path, alarm_id: str):
+    response = _ensure_daemon_and_send(data_dir, {"command": "delete", "id": alarm_id})
+    if response.get("status") == "error":
+        print(f"Error: {response.get('message')}", file=sys.stderr)
+        sys.exit(1)
+    print("Alarm deleted.")
 
 
 def main(argv=None):
@@ -97,6 +123,14 @@ def main(argv=None):
     subparsers.add_parser("start")
     subparsers.add_parser("stop")
     subparsers.add_parser("list")
+
+    create_parser = subparsers.add_parser("create")
+    create_parser.add_argument("--at", required=True)
+    create_parser.add_argument("--label", required=True)
+
+    delete_parser = subparsers.add_parser("delete")
+    delete_parser.add_argument("id")
+
     daemon_parser = subparsers.add_parser("daemon")
     daemon_parser.add_argument("--data-dir", required=True)
 
@@ -109,9 +143,13 @@ def main(argv=None):
         stop(data_dir)
     elif args.command == "list":
         list_alarms(data_dir)
+    elif args.command == "create":
+        create_alarm(data_dir, args.at, args.label)
+    elif args.command == "delete":
+        delete_alarm(data_dir, args.id)
     elif args.command == "daemon":
         from . import daemon
-        daemon.run(Path(args.data_dir))
+        daemon.run(data_dir)
     else:
         parser.print_help()
         sys.exit(1)

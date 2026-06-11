@@ -9,11 +9,11 @@ A background daemon process that auto-starts on first CLI use, exposes a TCP soc
 
 ## Acceptance criteria
 
-- [ ] `alarm start` launches the daemon and writes `daemon.json` with `pid` and `port`.
-- [ ] `alarm list` connects to the daemon and returns an empty alarm list.
-- [ ] `alarm stop` gracefully shuts down the daemon.
-- [ ] If the daemon exits unexpectedly, the next CLI command detects the stale PID and silently restarts it.
-- [ ] Tests cover networking, IPC protocol, and empty-list flow.
+- [x] `alarm start` launches the daemon and writes `daemon.json` with `pid` and `port`.
+- [x] `alarm list` connects to the daemon and returns an empty alarm list.
+- [x] `alarm stop` gracefully shuts down the daemon.
+- [x] If the daemon exits unexpectedly, the next CLI command detects the stale PID and silently restarts it.
+- [x] Tests cover networking, IPC protocol, and empty-list flow.
 
 ## Blocked by
 

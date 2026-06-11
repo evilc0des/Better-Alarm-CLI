@@ -51,7 +51,7 @@ def test_start_launches_daemon_and_writes_daemon_json(managed_daemon):
 
 
 def test_list_returns_empty_alarms(managed_daemon):
-    """alarm list connects to the daemon and returns an empty alarm list."""
+    """alarm list connects to the daemon and returns an no alarm print."""
     env = managed_daemon
     data_dir = Path(env["BETTER_ALARM_DATA_DIR"])
 
@@ -69,7 +69,7 @@ def test_list_returns_empty_alarms(managed_daemon):
         env=env,
     )
     assert result.returncode == 0, f"stderr: {result.stderr}"
-    assert "[]" in result.stdout or "alarms" in result.stdout
+    assert "No alarms" in result.stdout
 
 
 def test_stop_gracefully_shuts_down_daemon(managed_daemon):
@@ -138,7 +138,7 @@ def test_stale_pid_detected_and_respawned(managed_daemon):
         env=env,
     )
     assert result.returncode == 0, f"stderr: {result.stderr}"
-    assert "[]" in result.stdout or "alarms" in result.stdout
+    assert "No alarms" in result.stdout
 
     # Verify daemon.json was updated with a new pid
     assert daemon_file.exists()
@@ -148,3 +148,123 @@ def test_stale_pid_detected_and_respawned(managed_daemon):
     # Verify the new daemon is responding
     with socket.create_connection(("127.0.0.1", new_data["port"]), timeout=5):
         pass
+
+
+def test_create_alarm_persists_to_alarms_json(managed_daemon):
+    """alarm create --at ... --label ... creates a one-time alarm and persists it."""
+    env = managed_daemon
+    data_dir = Path(env["BETTER_ALARM_DATA_DIR"])
+
+    subprocess.run(
+        [sys.executable, "-m", "better_alarm", "start"],
+        capture_output=True, text=True, env=env,
+    )
+
+    result = subprocess.run(
+        [sys.executable, "-m", "better_alarm", "create", "--at", "2026-06-12 07:00", "--label", "Test"],
+        capture_output=True, text=True, env=env,
+    )
+    assert result.returncode == 0, f"stderr: {result.stderr}"
+
+    alarms_file = data_dir / "alarms.json"
+    assert alarms_file.exists()
+    data = json.loads(alarms_file.read_text())
+    assert len(data) == 1
+    assert data[0]["label"] == "Test"
+    assert data[0]["type"] == "one_time"
+    assert data[0]["status"] == "active"
+
+
+def test_list_shows_alarm_with_details(managed_daemon):
+    """alarm list displays the alarm with ID, status, type, time, and label."""
+    env = managed_daemon
+    data_dir = Path(env["BETTER_ALARM_DATA_DIR"])
+
+    subprocess.run(
+        [sys.executable, "-m", "better_alarm", "start"],
+        capture_output=True, text=True, env=env,
+    )
+    subprocess.run(
+        [sys.executable, "-m", "better_alarm", "create", "--at", "2026-06-12 07:00", "--label", "Test"],
+        capture_output=True, text=True, env=env,
+    )
+
+    result = subprocess.run(
+        [sys.executable, "-m", "better_alarm", "list"],
+        capture_output=True, text=True, env=env,
+    )
+    assert result.returncode == 0, f"stderr: {result.stderr}"
+    assert "Test" in result.stdout
+    assert "active" in result.stdout
+    assert "one_time" in result.stdout
+
+
+def test_delete_alarm_removes_from_store(managed_daemon):
+    """alarm delete <id> permanently removes the alarm."""
+    env = managed_daemon
+    data_dir = Path(env["BETTER_ALARM_DATA_DIR"])
+
+    subprocess.run(
+        [sys.executable, "-m", "better_alarm", "start"],
+        capture_output=True, text=True, env=env,
+    )
+    create_result = subprocess.run(
+        [sys.executable, "-m", "better_alarm", "create", "--at", "2026-06-12 07:00", "--label", "Test"],
+        capture_output=True, text=True, env=env,
+    )
+    assert create_result.returncode == 0
+    alarm_id = json.loads(create_result.stdout)["alarm"]["id"]
+
+    result = subprocess.run(
+        [sys.executable, "-m", "better_alarm", "delete", alarm_id],
+        capture_output=True, text=True, env=env,
+    )
+    assert result.returncode == 0, f"stderr: {result.stderr}"
+
+    alarms_file = data_dir / "alarms.json"
+    data = json.loads(alarms_file.read_text())
+    assert len(data) == 0
+
+
+def test_create_with_invalid_time_format(managed_daemon):
+    """alarm create with an invalid time format should return an error."""
+    env = managed_daemon
+    subprocess.run(
+        [sys.executable, "-m", "better_alarm", "start"],
+        capture_output=True, text=True, env=env,
+    )
+    result = subprocess.run(
+        [sys.executable, "-m", "better_alarm", "create", "--at", "not-a-time", "--label", "Test"],
+        capture_output=True, text=True, env=env,
+    )
+    assert result.returncode == 1
+    assert "Error" in result.stderr or "Cannot parse time" in result.stderr
+
+
+def test_delete_nonexistent_id(managed_daemon):
+    """alarm delete with a non-existent id should return an error."""
+    env = managed_daemon
+    subprocess.run(
+        [sys.executable, "-m", "better_alarm", "start"],
+        capture_output=True, text=True, env=env,
+    )
+    result = subprocess.run(
+        [sys.executable, "-m", "better_alarm", "delete", "nonexistent"],
+        capture_output=True, text=True, env=env,
+    )
+    assert result.returncode == 1
+    assert "not found" in result.stderr
+
+
+def test_delete_missing_id(managed_daemon):
+    """alarm delete without providing an id should fail at argparse level."""
+    env = managed_daemon
+    subprocess.run(
+        [sys.executable, "-m", "better_alarm", "start"],
+        capture_output=True, text=True, env=env,
+    )
+    result = subprocess.run(
+        [sys.executable, "-m", "better_alarm", "delete"],
+        capture_output=True, text=True, env=env,
+    )
+    assert result.returncode == 2
