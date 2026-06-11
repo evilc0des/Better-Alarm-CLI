@@ -89,7 +89,14 @@ def expand_days(pattern: str) -> list[str]:
         return ["mon", "tue", "wed", "thu", "fri"]
     if pattern == "weekends":
         return ["sat", "sun"]
-    return [day.strip() for day in pattern.split(",")]
+    if pattern == "daily":
+        return ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+    days = [day.strip() for day in pattern.split(",")]
+    valid_days = {"mon", "tue", "wed", "thu", "fri", "sat", "sun"}
+    invalid = [d for d in days if d not in valid_days]
+    if invalid:
+        raise ValueError(f"Invalid recurring days: {', '.join(invalid)}")
+    return days
 
 
 def parse_alarm_time(value: str) -> datetime:

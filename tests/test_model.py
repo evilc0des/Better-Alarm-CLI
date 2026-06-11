@@ -85,6 +85,25 @@ def test_expand_days_custom():
     assert expand_days("mon,wed,fri") == ["mon", "wed", "fri"]
 
 
+def test_expand_days_daily():
+    assert expand_days("daily") == ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+
+
+def test_expand_days_invalid_keyword():
+    with pytest.raises(ValueError, match="Invalid recurring days"):
+        expand_days("invalid")
+
+
+def test_expand_days_invalid_day():
+    with pytest.raises(ValueError, match="Invalid recurring days"):
+        expand_days("mon,invalid")
+
+
+def test_expand_days_invalid_mixed():
+    with pytest.raises(ValueError, match="Invalid recurring days"):
+        expand_days("mon,foo,bar")
+
+
 def test_alarm_create():
     alarm = Alarm.create(at="2026-06-12 07:00", label="Test")
     assert alarm.status == AlarmStatus.ACTIVE

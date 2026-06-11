@@ -25,7 +25,7 @@ class NotificationService:
             self._notify_linux(label)
 
     def _notify_windows(self, label: str) -> None:
-        script = f"Import-Module BurntToast; New-BurntToastNotification -Text '{label}'"
+        script = f"Import-Module BurntToast; New-BurntToastNotification -Text '{label}' -SnoozeAndDismiss"
         result = subprocess.run(
             ["powershell", "-Command", script],
             capture_output=True,
@@ -41,6 +41,14 @@ class NotificationService:
         self._fallback_to_log(label)
 
     def _notify_macos(self, label: str) -> None:
+        try:
+            subprocess.run(
+                ["terminal-notifier", "-title", "Better Alarm", "-message", label, "-actions", "Snooze", "-closeLabel", "Dismiss"],
+                capture_output=True,
+            )
+            return
+        except FileNotFoundError:
+            pass
         script = f'display notification "{label}" with title "Better Alarm"'
         result = subprocess.run(
             ["osascript", "-e", script],
@@ -51,6 +59,14 @@ class NotificationService:
         self._fallback_to_log(label)
 
     def _notify_linux(self, label: str) -> None:
+        try:
+            subprocess.run(
+                ["dunstify", "--action=snooze,Snooze", "--action=dismiss,Dismiss", "Better Alarm", label],
+                capture_output=True,
+            )
+            return
+        except FileNotFoundError:
+            pass
         result = subprocess.run(
             ["notify-send", "Better Alarm", label],
             capture_output=True,

@@ -542,3 +542,41 @@ def test_list_shows_recurring_alarm_with_days(managed_daemon):
     assert result.returncode == 0, f"stderr: {result.stderr}"
     assert "Morning" in result.stdout
     assert "recurring" in result.stdout
+
+
+def test_create_recurring_alarm_daily(managed_daemon):
+    """alarm create --recurring daily creates an alarm for every day."""
+    env = managed_daemon
+    data_dir = Path(env["BETTER_ALARM_DATA_DIR"])
+
+    subprocess.run(
+        [sys.executable, "-m", "better_alarm", "start"],
+        capture_output=True, text=True, env=env,
+    )
+
+    result = subprocess.run(
+        [sys.executable, "-m", "better_alarm", "create", "--recurring", "daily", "--at", "07:00", "--label", "Morning"],
+        capture_output=True, text=True, env=env,
+    )
+    assert result.returncode == 0, f"stderr: {result.stderr}"
+
+    alarms_file = data_dir / "alarms.json"
+    assert alarms_file.exists()
+    data = json.loads(alarms_file.read_text())
+    assert len(data) == 1
+    assert data[0]["days"] == ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+
+
+def test_create_recurring_alarm_invalid(managed_daemon):
+    """alarm create with an invalid recurring option returns an error."""
+    env = managed_daemon
+    subprocess.run(
+        [sys.executable, "-m", "better_alarm", "start"],
+        capture_output=True, text=True, env=env,
+    )
+    result = subprocess.run(
+        [sys.executable, "-m", "better_alarm", "create", "--recurring", "invalid", "--at", "07:00", "--label", "Morning"],
+        capture_output=True, text=True, env=env,
+    )
+    assert result.returncode == 1
+    assert "Invalid recurring days" in result.stderr
