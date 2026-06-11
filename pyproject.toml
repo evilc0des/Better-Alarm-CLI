@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "better-alarm"
+version = "0.1.0"
+description = "A better CLI alarm clock"
+requires-python = ">=3.10"
+
+[project.scripts]
+alarm = "better_alarm.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["better_alarm*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
