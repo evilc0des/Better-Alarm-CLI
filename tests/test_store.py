@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from better_alarm.model import Alarm
+from better_alarm.model import Alarm, AlarmStatus
 from better_alarm.store import AlarmStore
 
 
@@ -64,3 +64,14 @@ def test_store_load_empty_file(tmp_path):
     store = AlarmStore(alarms_file)
     with pytest.raises(json.JSONDecodeError):
         store.load_all()
+
+
+def test_store_update_all_persists_changes(tmp_path):
+    store = AlarmStore(tmp_path / "alarms.json")
+    alarm = Alarm.create(at="2026-06-12 07:00", label="Test")
+    store.save(alarm)
+    alarm.status = AlarmStatus.TRIGGERING
+    store.update_all([alarm])
+    loaded = store.load_all()
+    assert len(loaded) == 1
+    assert loaded[0].status == AlarmStatus.TRIGGERING

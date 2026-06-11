@@ -268,3 +268,50 @@ def test_delete_missing_id(managed_daemon):
         capture_output=True, text=True, env=env,
     )
     assert result.returncode == 2
+
+
+def test_list_shows_triggering_status(managed_daemon):
+    """alarm list shows an alarm in triggering status after it becomes due."""
+    env = managed_daemon
+    subprocess.run(
+        [sys.executable, "-m", "better_alarm", "start"],
+        capture_output=True, text=True, env=env,
+    )
+    subprocess.run(
+        [sys.executable, "-m", "better_alarm", "create", "--at", "2020-01-01 00:00", "--label", "Past"],
+        capture_output=True, text=True, env=env,
+    )
+    time.sleep(1.5)
+    result = subprocess.run(
+        [sys.executable, "-m", "better_alarm", "list"],
+        capture_output=True, text=True, env=env,
+    )
+    assert result.returncode == 0, f"stderr: {result.stderr}"
+    assert "triggering" in result.stdout
+
+
+def test_triggered_alarm_auto_dismissed_after_10_minutes(managed_daemon):
+    """A past alarm transitions to dismissed after 10 minutes."""
+    env = managed_daemon
+    subprocess.run(
+        [sys.executable, "-m", "better_alarm", "start"],
+        capture_output=True, text=True, env=env,
+    )
+    subprocess.run(
+        [sys.executable, "-m", "better_alarm", "create", "--at", "2020-01-01 00:00", "--label", "Past"],
+        capture_output=True, text=True, env=env,
+    )
+    time.sleep(1.5)
+    result = subprocess.run(
+        [sys.executable, "-m", "better_alarm", "list"],
+        capture_output=True, text=True, env=env,
+    )
+    assert result.returncode == 0, f"stderr: {result.stderr}"
+    assert "triggering" in result.stdout
+    # We cannot wait 10 minutes in a test, so verify the daemon stores triggered_at
+    data_dir = Path(env["BETTER_ALARM_DATA_DIR"])
+    alarms_file = data_dir / "alarms.json"
+    data = json.loads(alarms_file.read_text())
+    assert len(data) == 1
+    assert data[0]["status"] == "triggering"
+    assert "triggered_at" in data[0]

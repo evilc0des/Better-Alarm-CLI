@@ -1,0 +1,80 @@
+import threading
+from .model import Alarm, AlarmStatus
+from .audio import NoOpAudio
+
+AUTO_DISMISS_SECONDS = 10 * 60
+
+
+class Scheduler:
+    def __init__(self, clock):
+        self.clock = clock
+        self._running = False
+        self._wake_event = threading.Event()
+        self._audio_running = False
+
+    def start(self, store, audio):
+        self._running = True
+        self._wake_event.clear()
+        thread = threading.Thread(target=self._run, args=(store, audio), daemon=True)
+        thread.start()
+        return thread
+
+    def stop(self):
+        self._running = False
+        self._wake_event.set()
+
+    def wake(self):
+        self._wake_event.set()
+
+    def seconds_until_next_event(self, alarms):
+        now = self.clock.now()
+        candidates = []
+        for alarm in alarms:
+            if alarm.status == AlarmStatus.ACTIVE:
+                diff = (alarm.time - now).total_seconds()
+                candidates.append(diff)
+            elif alarm.status == AlarmStatus.TRIGGERING and alarm.triggered_at is not None:
+                diff = AUTO_DISMISS_SECONDS - (now - alarm.triggered_at).total_seconds()
+                candidates.append(diff)
+        if not candidates:
+            return None
+        return max(0, min(candidates))
+
+    def _run(self, store, audio):
+        while self._running:
+            self._wake_event.clear()
+            alarms = store.load_all()
+            self.tick(alarms, audio=audio)
+            store.update_all(alarms)
+            seconds = self.seconds_until_next_event(alarms)
+            if seconds is None:
+                self._wake_event.wait()
+                continue
+            if seconds > 0:
+                if self._wake_event.wait(timeout=seconds):
+                    continue
+            if not self._running:
+                break
+
+    def tick(self, alarms: list, audio=None):
+        if audio is None:
+            audio = NoOpAudio()
+        now = self.clock.now()
+        any_triggering = False
+        for alarm in alarms:
+            if alarm.status == AlarmStatus.ACTIVE and alarm.time <= now:
+                alarm.status = AlarmStatus.TRIGGERING
+                alarm.triggered_at = now
+            elif alarm.status == AlarmStatus.TRIGGERING and alarm.triggered_at is not None:
+                if (now - alarm.triggered_at).total_seconds() >= AUTO_DISMISS_SECONDS:
+                    alarm.status = AlarmStatus.DISMISSED
+            if alarm.status == AlarmStatus.TRIGGERING:
+                any_triggering = True
+        if any_triggering:
+            if not self._audio_running:
+                audio.start()
+                self._audio_running = True
+        else:
+            if self._audio_running:
+                audio.stop()
+                self._audio_running = False

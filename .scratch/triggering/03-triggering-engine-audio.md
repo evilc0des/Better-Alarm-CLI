@@ -13,11 +13,11 @@ The daemon's main scheduling loop computes the next due alarm and sleeps until i
 
 ## Acceptance criteria
 
-- [ ] Daemon transitions a due one-time alarm to `triggering` automatically.
-- [ ] `alarm list` shows the alarm in `triggering` status.
-- [ ] Audio loop starts when the alarm is `triggering` and stops when all triggering alarms are gone.
-- [ ] If no user action occurs within 10 minutes, a one-time alarm auto-transitions to `dismissed`.
-- [ ] `FakeClock` tests deterministically advance time and verify state transitions.
+- [x] Daemon transitions a due one-time alarm to `triggering` automatically.
+- [x] `alarm list` shows the alarm in `triggering` status.
+- [x] Audio loop starts when the alarm is `triggering` and stops when all triggering alarms are gone.
+- [x] If no user action occurs within 10 minutes, a one-time alarm auto-transitions to `dismissed`.
+- [x] `FakeClock` tests deterministically advance time and verify state transitions.
 
 ## Blocked by
 

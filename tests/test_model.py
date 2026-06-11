@@ -2,6 +2,8 @@ from datetime import datetime
 
 import pytest
 
+from datetime import datetime
+
 from better_alarm.model import Alarm, AlarmStatus, AlarmType, parse_alarm_time
 
 
@@ -84,3 +86,26 @@ def test_alarm_from_dict():
     d = alarm.to_dict()
     restored = Alarm.from_dict(d)
     assert restored == alarm
+
+
+def test_alarm_to_dict_with_triggered_at():
+    alarm = Alarm.create(at="2026-06-12 07:00", label="Test")
+    alarm.status = AlarmStatus.TRIGGERING
+    alarm.triggered_at = datetime(2026, 6, 12, 7, 0)
+    d = alarm.to_dict()
+    assert d["status"] == "triggering"
+    assert d["triggered_at"] == "2026-06-12T07:00:00"
+
+
+def test_alarm_from_dict_with_triggered_at():
+    d = {
+        "id": "abc123",
+        "status": "triggering",
+        "type": "one_time",
+        "time": "2026-06-12T07:00:00",
+        "label": "Test",
+        "triggered_at": "2026-06-12T07:00:00",
+    }
+    alarm = Alarm.from_dict(d)
+    assert alarm.status == AlarmStatus.TRIGGERING
+    assert alarm.triggered_at == datetime(2026, 6, 12, 7, 0)
