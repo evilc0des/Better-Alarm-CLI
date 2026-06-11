@@ -6,7 +6,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import networking, platform_utils
+from . import networking, platform_utils, startup
 
 
 def _is_daemon_alive(port: int) -> bool:
@@ -167,6 +167,9 @@ def main(argv=None):
     daemon_parser = subparsers.add_parser("daemon")
     daemon_parser.add_argument("--data-dir", required=True)
 
+    subparsers.add_parser("startup-register")
+    subparsers.add_parser("startup-unregister")
+
     args = parser.parse_args(argv)
     data_dir = platform_utils.get_data_dir()
 
@@ -187,6 +190,18 @@ def main(argv=None):
     elif args.command == "daemon":
         from . import daemon
         daemon.run(data_dir)
+    elif args.command == "startup-register":
+        if startup.register_startup(data_dir):
+            print("Startup registered.")
+        else:
+            print("Startup registration failed.", file=sys.stderr)
+            sys.exit(1)
+    elif args.command == "startup-unregister":
+        if startup.unregister_startup():
+            print("Startup unregistered.")
+        else:
+            print("Startup unregistration failed.", file=sys.stderr)
+            sys.exit(1)
     else:
         parser.print_help()
         sys.exit(1)
