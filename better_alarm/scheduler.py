@@ -1,8 +1,29 @@
 import threading
-from .model import Alarm, AlarmStatus
+from .model import Alarm, AlarmStatus, AlarmType
 from .audio import NoOpAudio
 
 AUTO_DISMISS_SECONDS = 10 * 60
+
+_DAY_ABBREVS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+
+
+def _current_day_matches(now, alarm):
+    if alarm.alarm_type != AlarmType.RECURRING or alarm.days is None:
+        return True
+    day = now.strftime("%a").lower()[:3]
+    return day in alarm.days
+
+
+def _alarm_time_reached(now, alarm):
+    if alarm.alarm_type == AlarmType.RECURRING:
+        return now.time() >= alarm.time.time()
+    return alarm.time <= now
+
+
+def _time_diff_seconds(now, alarm):
+    alarm_time_today = now.replace(hour=alarm.time.hour, minute=alarm.time.minute, second=alarm.time.second, microsecond=alarm.time.microsecond)
+    diff = (alarm_time_today - now).total_seconds()
+    return diff
 
 
 class Scheduler:
@@ -31,8 +52,13 @@ class Scheduler:
         candidates = []
         for alarm in alarms:
             if alarm.status == AlarmStatus.ACTIVE:
-                diff = (alarm.time - now).total_seconds()
-                candidates.append(diff)
+                if alarm.alarm_type == AlarmType.RECURRING:
+                    if _current_day_matches(now, alarm):
+                        diff = _time_diff_seconds(now, alarm)
+                        candidates.append(diff)
+                else:
+                    diff = (alarm.time - now).total_seconds()
+                    candidates.append(diff)
             elif alarm.status == AlarmStatus.TRIGGERING and alarm.triggered_at is not None:
                 diff = AUTO_DISMISS_SECONDS - (now - alarm.triggered_at).total_seconds()
                 candidates.append(diff)
@@ -65,7 +91,7 @@ class Scheduler:
         now = self.clock.now()
         any_triggering = False
         for alarm in alarms:
-            if alarm.status == AlarmStatus.ACTIVE and alarm.time <= now:
+            if alarm.status == AlarmStatus.ACTIVE and _alarm_time_reached(now, alarm) and _current_day_matches(now, alarm):
                 alarm.status = AlarmStatus.TRIGGERING
                 alarm.triggered_at = now
             elif alarm.status == AlarmStatus.SNOOZED and alarm.snooze_until is not None and alarm.snooze_until <= now:
@@ -73,7 +99,11 @@ class Scheduler:
                 alarm.triggered_at = now
             elif alarm.status == AlarmStatus.TRIGGERING and alarm.triggered_at is not None:
                 if (now - alarm.triggered_at).total_seconds() >= AUTO_DISMISS_SECONDS:
-                    alarm.status = AlarmStatus.DISMISSED
+                    if alarm.alarm_type == AlarmType.RECURRING:
+                        alarm.status = AlarmStatus.ACTIVE
+                        alarm.triggered_at = None
+                    else:
+                        alarm.status = AlarmStatus.DISMISSED
             if alarm.status == AlarmStatus.TRIGGERING:
                 any_triggering = True
         if any_triggering:

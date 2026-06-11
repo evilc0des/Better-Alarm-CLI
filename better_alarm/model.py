@@ -15,6 +15,7 @@ class AlarmStatus(Enum):
 
 class AlarmType(Enum):
     ONE_TIME = "one_time"
+    RECURRING = "recurring"
 
 
 @dataclass
@@ -26,6 +27,7 @@ class Alarm:
     label: str
     triggered_at: datetime | None = None
     snooze_until: datetime | None = None
+    days: list[str] | None = None
 
     @classmethod
     def create(cls, at: str, label: str) -> "Alarm":
@@ -37,6 +39,18 @@ class Alarm:
             label=label,
             triggered_at=None,
             snooze_until=None,
+        )
+
+    @classmethod
+    def create_recurring(cls, at: str, label: str, days: list[str]) -> "Alarm":
+        return cls(
+            id=uuid.uuid4().hex[:8],
+            status=AlarmStatus.ACTIVE,
+            alarm_type=AlarmType.RECURRING,
+            time=parse_alarm_time(at),
+            label=label,
+            triggered_at=None,
+            days=days,
         )
 
     def to_dict(self) -> dict:
@@ -51,6 +65,8 @@ class Alarm:
             d["triggered_at"] = self.triggered_at.isoformat()
         if self.snooze_until is not None:
             d["snooze_until"] = self.snooze_until.isoformat()
+        if self.days is not None:
+            d["days"] = self.days
         return d
 
     @classmethod
@@ -63,7 +79,17 @@ class Alarm:
             label=data["label"],
             triggered_at=datetime.fromisoformat(data["triggered_at"]) if data.get("triggered_at") else None,
             snooze_until=datetime.fromisoformat(data["snooze_until"]) if data.get("snooze_until") else None,
+            days=data.get("days"),
         )
+
+
+def expand_days(pattern: str) -> list[str]:
+    pattern = pattern.lower().strip()
+    if pattern == "weekdays":
+        return ["mon", "tue", "wed", "thu", "fri"]
+    if pattern == "weekends":
+        return ["sat", "sun"]
+    return [day.strip() for day in pattern.split(",")]
 
 
 def parse_alarm_time(value: str) -> datetime:

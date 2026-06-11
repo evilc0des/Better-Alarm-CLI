@@ -4,7 +4,7 @@ import pytest
 
 from datetime import datetime
 
-from better_alarm.model import Alarm, AlarmStatus, AlarmType, parse_alarm_time
+from better_alarm.model import Alarm, AlarmStatus, AlarmType, parse_alarm_time, expand_days
 
 
 def test_parse_alarm_time_24h_with_date():
@@ -60,6 +60,29 @@ def test_parse_alarm_time_invalid_hour():
 def test_parse_alarm_time_invalid_12h_pm():
     with pytest.raises(ValueError):
         parse_alarm_time("13:30 PM")
+
+
+def test_alarm_create_recurring():
+    alarm = Alarm.create_recurring(at="07:00", label="Morning", days=["mon", "tue", "wed"])
+    assert alarm.status == AlarmStatus.ACTIVE
+    assert alarm.alarm_type == AlarmType.RECURRING
+    assert alarm.label == "Morning"
+    assert alarm.time.hour == 7
+    assert alarm.time.minute == 0
+    assert alarm.days == ["mon", "tue", "wed"]
+    assert len(alarm.id) == 8
+
+
+def test_expand_days_weekdays():
+    assert expand_days("weekdays") == ["mon", "tue", "wed", "thu", "fri"]
+
+
+def test_expand_days_weekends():
+    assert expand_days("weekends") == ["sat", "sun"]
+
+
+def test_expand_days_custom():
+    assert expand_days("mon,wed,fri") == ["mon", "wed", "fri"]
 
 
 def test_alarm_create():
@@ -132,3 +155,23 @@ def test_alarm_from_dict_with_snooze_until():
     alarm = Alarm.from_dict(d)
     assert alarm.status == AlarmStatus.SNOOZED
     assert alarm.snooze_until == datetime(2026, 6, 12, 7, 10)
+    
+def test_recurring_alarm_to_dict_includes_days():
+    alarm = Alarm.create_recurring(at="07:00", label="Morning", days=["mon", "tue"])
+    d = alarm.to_dict()
+    assert d["type"] == "recurring"
+    assert d["days"] == ["mon", "tue"]
+
+
+def test_recurring_alarm_from_dict_restores_days():
+    d = {
+        "id": "abc123",
+        "status": "active",
+        "type": "recurring",
+        "time": "2026-06-12T07:00:00",
+        "label": "Morning",
+        "days": ["mon", "tue"],
+    }
+    alarm = Alarm.from_dict(d)
+    assert alarm.alarm_type == AlarmType.RECURRING
+    assert alarm.days == ["mon", "tue"]
