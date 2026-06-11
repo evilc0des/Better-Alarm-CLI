@@ -109,3 +109,26 @@ def test_alarm_from_dict_with_triggered_at():
     alarm = Alarm.from_dict(d)
     assert alarm.status == AlarmStatus.TRIGGERING
     assert alarm.triggered_at == datetime(2026, 6, 12, 7, 0)
+
+
+def test_alarm_to_dict_with_snooze_until():
+    alarm = Alarm.create(at="2026-06-12 07:00", label="Test")
+    alarm.status = AlarmStatus.SNOOZED
+    alarm.snooze_until = datetime(2026, 6, 12, 7, 10)
+    d = alarm.to_dict()
+    assert d["status"] == "snoozed"
+    assert d["snooze_until"] == "2026-06-12T07:10:00"
+
+
+def test_alarm_from_dict_with_snooze_until():
+    d = {
+        "id": "abc123",
+        "status": "snoozed",
+        "type": "one_time",
+        "time": "2026-06-12T07:00:00",
+        "label": "Test",
+        "snooze_until": "2026-06-12T07:10:00",
+    }
+    alarm = Alarm.from_dict(d)
+    assert alarm.status == AlarmStatus.SNOOZED
+    assert alarm.snooze_until == datetime(2026, 6, 12, 7, 10)

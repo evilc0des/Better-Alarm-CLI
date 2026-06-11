@@ -7,8 +7,9 @@ from enum import Enum
 class AlarmStatus(Enum):
     ACTIVE = "active"
     TRIGGERING = "triggering"
-    TRIGGERED = "triggered"
+    SNOOZED = "snoozed"
     DISMISSED = "dismissed"
+    TRIGGERED = "triggered"
     CANCELLED = "cancelled"
 
 
@@ -24,6 +25,7 @@ class Alarm:
     time: datetime
     label: str
     triggered_at: datetime | None = None
+    snooze_until: datetime | None = None
 
     @classmethod
     def create(cls, at: str, label: str) -> "Alarm":
@@ -34,6 +36,7 @@ class Alarm:
             time=parse_alarm_time(at),
             label=label,
             triggered_at=None,
+            snooze_until=None,
         )
 
     def to_dict(self) -> dict:
@@ -46,6 +49,8 @@ class Alarm:
         }
         if self.triggered_at is not None:
             d["triggered_at"] = self.triggered_at.isoformat()
+        if self.snooze_until is not None:
+            d["snooze_until"] = self.snooze_until.isoformat()
         return d
 
     @classmethod
@@ -57,6 +62,7 @@ class Alarm:
             time=datetime.fromisoformat(data["time"]),
             label=data["label"],
             triggered_at=datetime.fromisoformat(data["triggered_at"]) if data.get("triggered_at") else None,
+            snooze_until=datetime.fromisoformat(data["snooze_until"]) if data.get("snooze_until") else None,
         )
 
 

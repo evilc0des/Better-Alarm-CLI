@@ -13,13 +13,13 @@ CLI commands `alarm snooze [<id>] [--duration <min>]` and `alarm dismiss [<id>]`
 
 ## Acceptance criteria
 
-- [ ] `alarm snooze` snoozes all triggering alarms with a default 10-minute duration.
-- [ ] `alarm snooze --duration 5` snoozes for 5 minutes.
-- [ ] `alarm dismiss` dismisses all triggering alarms.
-- [ ] `alarm snooze <id>` and `alarm dismiss <id>` target a specific alarm.
-- [ ] If no triggering alarms exist and no ID is provided, the CLI returns an error requesting an ID.
-- [ ] Audio stops immediately when all triggering alarms are snoozed or dismissed.
-- [ ] Tests verify snooze/dismiss state transitions and audio lifecycle.
+- [x] `alarm snooze` snoozes all triggering alarms with a default 10-minute duration.
+- [x] `alarm snooze --duration 5` snoozes for 5 minutes.
+- [x] `alarm dismiss` dismisses all triggering alarms.
+- [x] `alarm snooze <id>` and `alarm dismiss <id>` target a specific alarm.
+- [x] If no triggering alarms exist and no ID is provided, the CLI returns an error requesting an ID.
+- [x] Audio stops immediately when all triggering alarms are snoozed or dismissed.
+- [x] Tests verify snooze/dismiss state transitions and audio lifecycle.
 
 ## Blocked by
 

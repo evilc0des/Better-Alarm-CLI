@@ -293,3 +293,81 @@ def test_scheduler_run_loop_processes_past_alarm():
     assert alarm.triggered_at is not None
     assert audio.started is True
     assert len(store.update_calls) >= 1
+
+
+def test_snoozed_alarm_transitions_to_triggering_when_snooze_until_reached():
+    """A SNOOZED alarm transitions back to TRIGGERING when snooze_until is reached."""
+    clock = FakeClock("2026-06-11 12:00")
+    scheduler = Scheduler(clock)
+    alarm = Alarm.create(at="2026-06-11 12:00", label="Wake up")
+    alarm.status = AlarmStatus.SNOOZED
+    alarm.snooze_until = clock.now() + __import__("datetime").timedelta(minutes=10)
+
+    scheduler.tick([alarm])
+    assert alarm.status == AlarmStatus.SNOOZED
+
+    clock.advance(10 * 60)
+    scheduler.tick([alarm])
+
+    assert alarm.status == AlarmStatus.TRIGGERING
+    assert alarm.triggered_at == clock.now()
+
+
+def test_audio_starts_when_snoozed_alarm_becomes_triggering():
+    """Audio starts when a snoozed alarm's snooze time is reached."""
+    clock = FakeClock("2026-06-11 12:00")
+    scheduler = Scheduler(clock)
+    alarm = Alarm.create(at="2026-06-11 12:00", label="Wake up")
+    alarm.status = AlarmStatus.SNOOZED
+    alarm.snooze_until = clock.now() + __import__("datetime").timedelta(minutes=10)
+    audio = _SpyAudio()
+
+    scheduler.tick([alarm], audio=audio)
+    assert audio.started is False
+
+    clock.advance(10 * 60)
+    scheduler.tick([alarm], audio=audio)
+
+    assert audio.started is True
+
+
+def test_audio_stops_when_all_triggering_alarms_snoozed():
+    """Audio stops when the last triggering alarm is snoozed."""
+    clock = FakeClock("2026-06-11 12:00")
+    scheduler = Scheduler(clock)
+    alarm = Alarm.create(at="2026-06-11 12:00", label="Wake up")
+    audio = _SpyAudio()
+
+    scheduler.tick([alarm], audio=audio)
+    assert audio.started is True
+
+    alarm.status = AlarmStatus.SNOOZED
+    alarm.snooze_until = clock.now() + __import__("datetime").timedelta(minutes=10)
+    scheduler.tick([alarm], audio=audio)
+
+    assert audio.stopped is True
+
+
+def test_seconds_until_next_event_for_snoozed_alarm():
+    """Returns seconds until snooze_until for a SNOOZED alarm."""
+    clock = FakeClock("2026-06-11 12:00")
+    scheduler = Scheduler(clock)
+    alarm = Alarm.create(at="2026-06-11 12:00", label="Now")
+    alarm.status = AlarmStatus.SNOOZED
+    alarm.snooze_until = clock.now() + __import__("datetime").timedelta(minutes=5)
+    seconds = scheduler.seconds_until_next_event([alarm])
+    assert seconds == 5 * 60
+
+
+def test_snoozed_alarm_ignored_after_dismissed():
+    """Once dismissed, an alarm stays dismissed and does not re-trigger from snooze."""
+    clock = FakeClock("2026-06-11 12:00")
+    scheduler = Scheduler(clock)
+    alarm = Alarm.create(at="2026-06-11 12:00", label="Wake up")
+    alarm.status = AlarmStatus.SNOOZED
+    alarm.snooze_until = clock.now() + __import__("datetime").timedelta(minutes=10)
+
+    alarm.status = AlarmStatus.DISMISSED
+    alarm.snooze_until = None
+    scheduler.tick([alarm])
+    assert alarm.status == AlarmStatus.DISMISSED

@@ -116,6 +116,28 @@ def delete_alarm(data_dir: Path, alarm_id: str):
     print("Alarm deleted.")
 
 
+def snooze_alarm(data_dir: Path, alarm_id: str | None, duration: int):
+    command = {"command": "snooze", "duration": duration}
+    if alarm_id:
+        command["id"] = alarm_id
+    response = _ensure_daemon_and_send(data_dir, command)
+    if response.get("status") == "error":
+        print(f"Error: {response.get('message')}", file=sys.stderr)
+        sys.exit(1)
+    print("Alarm snoozed.")
+
+
+def dismiss_alarm(data_dir: Path, alarm_id: str | None):
+    command = {"command": "dismiss"}
+    if alarm_id:
+        command["id"] = alarm_id
+    response = _ensure_daemon_and_send(data_dir, command)
+    if response.get("status") == "error":
+        print(f"Error: {response.get('message')}", file=sys.stderr)
+        sys.exit(1)
+    print("Alarm dismissed.")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="alarm")
     subparsers = parser.add_subparsers(dest="command")
@@ -130,6 +152,13 @@ def main(argv=None):
 
     delete_parser = subparsers.add_parser("delete")
     delete_parser.add_argument("id")
+
+    snooze_parser = subparsers.add_parser("snooze")
+    snooze_parser.add_argument("id", nargs="?")
+    snooze_parser.add_argument("--duration", type=int, default=10)
+
+    dismiss_parser = subparsers.add_parser("dismiss")
+    dismiss_parser.add_argument("id", nargs="?")
 
     daemon_parser = subparsers.add_parser("daemon")
     daemon_parser.add_argument("--data-dir", required=True)
@@ -147,6 +176,10 @@ def main(argv=None):
         create_alarm(data_dir, args.at, args.label)
     elif args.command == "delete":
         delete_alarm(data_dir, args.id)
+    elif args.command == "snooze":
+        snooze_alarm(data_dir, args.id, args.duration)
+    elif args.command == "dismiss":
+        dismiss_alarm(data_dir, args.id)
     elif args.command == "daemon":
         from . import daemon
         daemon.run(data_dir)

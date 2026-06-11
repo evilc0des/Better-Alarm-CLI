@@ -36,6 +36,9 @@ class Scheduler:
             elif alarm.status == AlarmStatus.TRIGGERING and alarm.triggered_at is not None:
                 diff = AUTO_DISMISS_SECONDS - (now - alarm.triggered_at).total_seconds()
                 candidates.append(diff)
+            elif alarm.status == AlarmStatus.SNOOZED and alarm.snooze_until is not None:
+                diff = (alarm.snooze_until - now).total_seconds()
+                candidates.append(diff)
         if not candidates:
             return None
         return max(0, min(candidates))
@@ -63,6 +66,9 @@ class Scheduler:
         any_triggering = False
         for alarm in alarms:
             if alarm.status == AlarmStatus.ACTIVE and alarm.time <= now:
+                alarm.status = AlarmStatus.TRIGGERING
+                alarm.triggered_at = now
+            elif alarm.status == AlarmStatus.SNOOZED and alarm.snooze_until is not None and alarm.snooze_until <= now:
                 alarm.status = AlarmStatus.TRIGGERING
                 alarm.triggered_at = now
             elif alarm.status == AlarmStatus.TRIGGERING and alarm.triggered_at is not None:

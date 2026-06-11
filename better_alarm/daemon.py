@@ -3,11 +3,15 @@ import os
 import socket
 from pathlib import Path
 
-from .model import Alarm
+from datetime import datetime, timedelta
+
+from .model import Alarm, AlarmStatus
 from .store import AlarmStore
 from .clock import RealClock
 from .scheduler import Scheduler
 from .audio import AudioFeedback
+
+DEFAULT_SNOOZE_MINUTES = 10
 
 
 def run(data_dir: Path):
@@ -60,6 +64,49 @@ def run(data_dir: Path):
                     conn.sendall(b'{"status":"error","message":"Missing id"}\n')
                 except ValueError as e:
                     conn.sendall((json.dumps({"status": "error", "message": str(e)}) + "\n").encode())
+            elif command.get("command") == "snooze":
+                alarms = store.load_all()
+                alarm_id = command.get("id")
+                duration = command.get("duration", DEFAULT_SNOOZE_MINUTES)
+                try:
+                    duration = int(duration)
+                except (ValueError, TypeError):
+                    conn.sendall((json.dumps({"status": "error", "message": "Invalid duration"}) + "\n").encode())
+                    conn.shutdown(socket.SHUT_WR)
+                    continue
+                targets = [a for a in alarms if a.status == AlarmStatus.TRIGGERING]
+                if alarm_id:
+                    targets = [a for a in targets if a.id == alarm_id]
+                if not targets and not alarm_id:
+                    conn.sendall((json.dumps({"status": "error", "message": "No triggering alarms. Provide an alarm ID."}) + "\n").encode())
+                elif alarm_id and not targets:
+                    conn.sendall((json.dumps({"status": "error", "message": f"Triggering alarm {alarm_id} not found"}) + "\n").encode())
+                else:
+                    now = clock.now()
+                    for alarm in targets:
+                        alarm.status = AlarmStatus.SNOOZED
+                        alarm.snooze_until = now + timedelta(minutes=duration)
+                    store.update_all(alarms)
+                    scheduler.wake()
+                    conn.sendall(b'{"status":"ok"}\n')
+            elif command.get("command") == "dismiss":
+                alarms = store.load_all()
+                alarm_id = command.get("id")
+                targets = [a for a in alarms if a.status == AlarmStatus.TRIGGERING]
+                if alarm_id:
+                    targets = [a for a in targets if a.id == alarm_id]
+                if not targets and not alarm_id:
+                    conn.sendall((json.dumps({"status": "error", "message": "No triggering alarms. Provide an alarm ID."}) + "\n").encode())
+                elif alarm_id and not targets:
+                    conn.sendall((json.dumps({"status": "error", "message": f"Triggering alarm {alarm_id} not found"}) + "\n").encode())
+                else:
+                    for alarm in targets:
+                        alarm.status = AlarmStatus.DISMISSED
+                    store.update_all(alarms)
+                    scheduler.wake()
+                    conn.sendall(b'{"status":"ok"}\n')
+            elif command.get("command") == "ping":
+                conn.sendall(b'{"status":"ok"}\n')
             else:
                 conn.sendall(b'{"status":"ok"}\n')
             conn.shutdown(socket.SHUT_WR)

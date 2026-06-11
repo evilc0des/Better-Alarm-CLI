@@ -5,6 +5,7 @@ import socket
 import subprocess
 import sys
 import time
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -315,3 +316,183 @@ def test_triggered_alarm_auto_dismissed_after_10_minutes(managed_daemon):
     assert len(data) == 1
     assert data[0]["status"] == "triggering"
     assert "triggered_at" in data[0]
+
+
+def test_snooze_all_triggering_alarms(managed_daemon):
+    """alarm snooze snoozes all triggering alarms with default 10-minute duration."""
+    env = managed_daemon
+    subprocess.run(
+        [sys.executable, "-m", "better_alarm", "start"],
+        capture_output=True, text=True, env=env,
+    )
+    subprocess.run(
+        [sys.executable, "-m", "better_alarm", "create", "--at", "2020-01-01 00:00", "--label", "Past"],
+        capture_output=True, text=True, env=env,
+    )
+    time.sleep(1.5)
+
+    result = subprocess.run(
+        [sys.executable, "-m", "better_alarm", "snooze"],
+        capture_output=True, text=True, env=env,
+    )
+    assert result.returncode == 0, f"stderr: {result.stderr}"
+    assert "Alarm snoozed" in result.stdout
+
+    data_dir = Path(env["BETTER_ALARM_DATA_DIR"])
+    alarms_file = data_dir / "alarms.json"
+    data = json.loads(alarms_file.read_text())
+    assert len(data) == 1
+    assert data[0]["status"] == "snoozed"
+    assert "snooze_until" in data[0]
+
+
+def test_snooze_with_duration(managed_daemon):
+    """alarm snooze --duration 5 snoozes for 5 minutes."""
+    env = managed_daemon
+    subprocess.run(
+        [sys.executable, "-m", "better_alarm", "start"],
+        capture_output=True, text=True, env=env,
+    )
+    subprocess.run(
+        [sys.executable, "-m", "better_alarm", "create", "--at", "2020-01-01 00:00", "--label", "Past"],
+        capture_output=True, text=True, env=env,
+    )
+    time.sleep(1.5)
+
+    result = subprocess.run(
+        [sys.executable, "-m", "better_alarm", "snooze", "--duration", "5"],
+        capture_output=True, text=True, env=env,
+    )
+    assert result.returncode == 0, f"stderr: {result.stderr}"
+
+    data_dir = Path(env["BETTER_ALARM_DATA_DIR"])
+    alarms_file = data_dir / "alarms.json"
+    data = json.loads(alarms_file.read_text())
+    assert len(data) == 1
+    assert data[0]["status"] == "snoozed"
+    snooze_until = datetime.fromisoformat(data[0]["snooze_until"])
+    triggered_at = datetime.fromisoformat(data[0]["triggered_at"])
+    diff = (snooze_until - triggered_at).total_seconds()
+    # Allow a small tolerance because the snooze command runs shortly after the alarm triggered
+    assert 5 * 60 <= diff < 5 * 60 + 10
+
+
+def test_dismiss_all_triggering_alarms(managed_daemon):
+    """alarm dismiss dismisses all triggering alarms."""
+    env = managed_daemon
+    subprocess.run(
+        [sys.executable, "-m", "better_alarm", "start"],
+        capture_output=True, text=True, env=env,
+    )
+    subprocess.run(
+        [sys.executable, "-m", "better_alarm", "create", "--at", "2020-01-01 00:00", "--label", "Past"],
+        capture_output=True, text=True, env=env,
+    )
+    time.sleep(1.5)
+
+    result = subprocess.run(
+        [sys.executable, "-m", "better_alarm", "dismiss"],
+        capture_output=True, text=True, env=env,
+    )
+    assert result.returncode == 0, f"stderr: {result.stderr}"
+    assert "Alarm dismissed" in result.stdout
+
+    data_dir = Path(env["BETTER_ALARM_DATA_DIR"])
+    alarms_file = data_dir / "alarms.json"
+    data = json.loads(alarms_file.read_text())
+    assert len(data) == 1
+    assert data[0]["status"] == "dismissed"
+
+
+def test_snooze_specific_alarm_by_id(managed_daemon):
+    """alarm snooze <id> targets a specific alarm."""
+    env = managed_daemon
+    subprocess.run(
+        [sys.executable, "-m", "better_alarm", "start"],
+        capture_output=True, text=True, env=env,
+    )
+    create_result = subprocess.run(
+        [sys.executable, "-m", "better_alarm", "create", "--at", "2020-01-01 00:00", "--label", "Past"],
+        capture_output=True, text=True, env=env,
+    )
+    alarm_id = json.loads(create_result.stdout)["alarm"]["id"]
+    time.sleep(1.5)
+
+    result = subprocess.run(
+        [sys.executable, "-m", "better_alarm", "snooze", alarm_id],
+        capture_output=True, text=True, env=env,
+    )
+    assert result.returncode == 0, f"stderr: {result.stderr}"
+
+    data_dir = Path(env["BETTER_ALARM_DATA_DIR"])
+    alarms_file = data_dir / "alarms.json"
+    data = json.loads(alarms_file.read_text())
+    assert len(data) == 1
+    assert data[0]["status"] == "snoozed"
+
+
+def test_dismiss_specific_alarm_by_id(managed_daemon):
+    """alarm dismiss <id> targets a specific alarm."""
+    env = managed_daemon
+    subprocess.run(
+        [sys.executable, "-m", "better_alarm", "start"],
+        capture_output=True, text=True, env=env,
+    )
+    create_result = subprocess.run(
+        [sys.executable, "-m", "better_alarm", "create", "--at", "2020-01-01 00:00", "--label", "Past"],
+        capture_output=True, text=True, env=env,
+    )
+    alarm_id = json.loads(create_result.stdout)["alarm"]["id"]
+    time.sleep(1.5)
+
+    result = subprocess.run(
+        [sys.executable, "-m", "better_alarm", "dismiss", alarm_id],
+        capture_output=True, text=True, env=env,
+    )
+    assert result.returncode == 0, f"stderr: {result.stderr}"
+
+    data_dir = Path(env["BETTER_ALARM_DATA_DIR"])
+    alarms_file = data_dir / "alarms.json"
+    data = json.loads(alarms_file.read_text())
+    assert len(data) == 1
+    assert data[0]["status"] == "dismissed"
+
+
+def test_snooze_no_triggering_alarms_requires_id(managed_daemon):
+    """alarm snooze with no triggering alarms and no ID returns an error."""
+    env = managed_daemon
+    subprocess.run(
+        [sys.executable, "-m", "better_alarm", "start"],
+        capture_output=True, text=True, env=env,
+    )
+    subprocess.run(
+        [sys.executable, "-m", "better_alarm", "create", "--at", "2099-01-01 00:00", "--label", "Future"],
+        capture_output=True, text=True, env=env,
+    )
+
+    result = subprocess.run(
+        [sys.executable, "-m", "better_alarm", "snooze"],
+        capture_output=True, text=True, env=env,
+    )
+    assert result.returncode == 1
+    assert "No triggering alarms" in result.stderr or "Provide an alarm ID" in result.stderr
+
+
+def test_dismiss_no_triggering_alarms_requires_id(managed_daemon):
+    """alarm dismiss with no triggering alarms and no ID returns an error."""
+    env = managed_daemon
+    subprocess.run(
+        [sys.executable, "-m", "better_alarm", "start"],
+        capture_output=True, text=True, env=env,
+    )
+    subprocess.run(
+        [sys.executable, "-m", "better_alarm", "create", "--at", "2099-01-01 00:00", "--label", "Future"],
+        capture_output=True, text=True, env=env,
+    )
+
+    result = subprocess.run(
+        [sys.executable, "-m", "better_alarm", "dismiss"],
+        capture_output=True, text=True, env=env,
+    )
+    assert result.returncode == 1
+    assert "No triggering alarms" in result.stderr or "Provide an alarm ID" in result.stderr
