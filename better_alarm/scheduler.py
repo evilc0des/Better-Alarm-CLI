@@ -1,6 +1,7 @@
 import threading
 from .model import Alarm, AlarmStatus, AlarmType
 from .audio import NoOpAudio
+from .notifications import NoOpNotifications
 
 AUTO_DISMISS_SECONDS = 10 * 60
 
@@ -32,11 +33,12 @@ class Scheduler:
         self._running = False
         self._wake_event = threading.Event()
         self._audio_running = False
+        self._notified_ids = set()
 
-    def start(self, store, audio):
+    def start(self, store, audio, notifications=None):
         self._running = True
         self._wake_event.clear()
-        thread = threading.Thread(target=self._run, args=(store, audio), daemon=True)
+        thread = threading.Thread(target=self._run, args=(store, audio, notifications), daemon=True)
         thread.start()
         return thread
 
@@ -69,11 +71,11 @@ class Scheduler:
             return None
         return max(0, min(candidates))
 
-    def _run(self, store, audio):
+    def _run(self, store, audio, notifications=None):
         while self._running:
             self._wake_event.clear()
             alarms = store.load_all()
-            self.tick(alarms, audio=audio)
+            self.tick(alarms, audio=audio, notifications=notifications)
             store.update_all(alarms)
             seconds = self.seconds_until_next_event(alarms)
             if seconds is None:
@@ -85,9 +87,11 @@ class Scheduler:
             if not self._running:
                 break
 
-    def tick(self, alarms: list, audio=None):
+    def tick(self, alarms: list, audio=None, notifications=None):
         if audio is None:
             audio = NoOpAudio()
+        if notifications is None:
+            notifications = NoOpNotifications()
         now = self.clock.now()
         any_triggering = False
         for alarm in alarms:
@@ -106,6 +110,9 @@ class Scheduler:
                         alarm.status = AlarmStatus.DISMISSED
             if alarm.status == AlarmStatus.TRIGGERING:
                 any_triggering = True
+                if alarm.id not in self._notified_ids:
+                    notifications.notify(alarm.label)
+                    self._notified_ids.add(alarm.id)
         if any_triggering:
             if not self._audio_running:
                 audio.start()
@@ -114,3 +121,4 @@ class Scheduler:
             if self._audio_running:
                 audio.stop()
                 self._audio_running = False
+            self._notified_ids.clear()

@@ -13,10 +13,10 @@ On trigger, the daemon attempts a native desktop notification. Platform implemen
 
 ## Acceptance criteria
 
-- [ ] A notification is attempted when an alarm transitions to `triggering`.
-- [ ] If the platform-specific notification tool is missing, a line is appended to `notifications.log`.
-- [ ] Tests mock subprocess calls and verify notification vs fallback logic.
-- [ ] No GUI or web interface is built (out of scope per design).
+- [x] A notification is attempted when an alarm transitions to `triggering`.
+- [x] If the platform-specific notification tool is missing, a line is appended to `notifications.log`.
+- [x] Tests mock subprocess calls and verify notification vs fallback logic.
+- [x] No GUI or web interface is built (out of scope per design).
 
 ## Blocked by
 

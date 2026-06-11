@@ -20,6 +20,16 @@ class _SpyAudio:
         self.stopped = True
 
 
+class _SpyNotifications:
+    def __init__(self):
+        self.notified = False
+        self.last_label = None
+
+    def notify(self, label: str):
+        self.notified = True
+        self.last_label = label
+
+
 class _SpyStore:
     def __init__(self, alarms):
         self.alarms = alarms
@@ -42,6 +52,66 @@ def test_scheduler_transitions_due_alarm_to_triggering():
     scheduler.tick([alarm])
 
     assert alarm.status == AlarmStatus.TRIGGERING
+
+
+def test_notification_sent_when_alarm_transitions_to_triggering():
+    """A notification is sent when an alarm transitions to TRIGGERING."""
+    clock = FakeClock("2026-06-11 12:00")
+    scheduler = Scheduler(clock)
+    alarm = Alarm.create(at="2026-06-11 12:00", label="Wake up")
+    notifications = _SpyNotifications()
+
+    scheduler.tick([alarm], notifications=notifications)
+
+    assert notifications.notified is True
+    assert notifications.last_label == "Wake up"
+
+
+def test_notification_not_sent_again_while_already_triggering():
+    """Notification is only sent once per triggering session."""
+    clock = FakeClock("2026-06-11 12:00")
+    scheduler = Scheduler(clock)
+    alarm = Alarm.create(at="2026-06-11 12:00", label="Wake up")
+    notifications = _SpyNotifications()
+
+    scheduler.tick([alarm], notifications=notifications)
+    assert notifications.notified is True
+
+    notifications.notified = False
+    scheduler.tick([alarm], notifications=notifications)
+
+    assert notifications.notified is False
+
+
+def test_notification_sent_when_snoozed_alarm_becomes_triggering():
+    """A notification is sent when a snoozed alarm transitions back to TRIGGERING."""
+    clock = FakeClock("2026-06-11 12:00")
+    scheduler = Scheduler(clock)
+    alarm = Alarm.create(at="2026-06-11 12:00", label="Wake up")
+    alarm.status = AlarmStatus.SNOOZED
+    alarm.snooze_until = clock.now() + __import__("datetime").timedelta(minutes=10)
+    notifications = _SpyNotifications()
+
+    scheduler.tick([alarm], notifications=notifications)
+    assert notifications.notified is False
+
+    clock.advance(10 * 60)
+    scheduler.tick([alarm], notifications=notifications)
+
+    assert notifications.notified is True
+    assert notifications.last_label == "Wake up"
+
+
+def test_notification_not_sent_for_future_alarm():
+    """No notification is sent when an alarm is not yet due."""
+    clock = FakeClock("2026-06-11 12:00")
+    scheduler = Scheduler(clock)
+    alarm = Alarm.create(at="2026-06-11 12:01", label="Future")
+    notifications = _SpyNotifications()
+
+    scheduler.tick([alarm], notifications=notifications)
+
+    assert notifications.notified is False
 
 
 def test_scheduler_auto_dismisses_after_10_minutes():

@@ -10,6 +10,7 @@ from .store import AlarmStore
 from .clock import RealClock
 from .scheduler import Scheduler
 from .audio import AudioFeedback
+from .notifications import NotificationService
 
 DEFAULT_SNOOZE_MINUTES = 10
 
@@ -19,6 +20,7 @@ def run(data_dir: Path):
     clock = RealClock()
     scheduler = Scheduler(clock)
     audio = AudioFeedback()
+    notifications = NotificationService(log_path=data_dir / "notifications.log")
 
     server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     server.bind(("127.0.0.1", 0))
@@ -29,7 +31,7 @@ def run(data_dir: Path):
     daemon_file = data_dir / "daemon.json"
     daemon_file.write_text(json.dumps({"pid": os.getpid(), "port": port}))
 
-    scheduler_thread = scheduler.start(store, audio)
+    scheduler_thread = scheduler.start(store, audio, notifications)
 
     running = True
     while running:
