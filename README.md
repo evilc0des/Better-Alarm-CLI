@@ -80,17 +80,60 @@ tests/test_cli.py::test_stale_pid_detected_and_respawned PASSED
 =========================== 4 passed in 6.5s ============================
 ```
 
-## Running
+## Usage
 
 ```bash
-# Ensure the daemon is running (auto-starts on first use)
-alarm start
+# Show help
+alarm --help
+```
 
-# List all alarms (currently returns an empty list)
-alarm list
+### Daemon management
+
+The daemon handles alarm scheduling and triggering. It auto-starts on first use, but you can also control it manually:
+
+```bash
+# Start the daemon
+alarm start
 
 # Stop the daemon
 alarm stop
+```
+
+### Alarms
+
+```bash
+# List all alarms
+alarm list
+
+# Create a one-time alarm
+alarm create --at "2026-06-12 7:00 AM" --label "Morning Workout"
+
+# Create a recurring alarm
+alarm create --at "7:00 AM" --label "Morning Workout" --recurring "weekdays"
+
+# Delete an alarm
+alarm delete <alarm-id>
+
+# Snooze an active alarm (default 10 minutes)
+alarm snooze <alarm-id>
+
+# Snooze for a custom duration (in minutes)
+alarm snooze <alarm-id> --duration 30
+
+# Dismiss an active alarm
+alarm dismiss <alarm-id>
+```
+
+### Startup registration
+
+Register the daemon to start automatically on system boot:
+
+```bash
+# Register for startup
+alarm startup-register
+
+# Unregister from startup
+alarm startup-unregister
 ```
 
 ### Setting a custom data directory
